@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operator console</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="6" width="2" height="4" rx="1"/><rect x="5" y="3" width="2" height="10" rx="1"/><rect x="9" y="1" width="2" height="14" rx="1"/><rect x="13" y="5" width="2" height="6" rx="1"/></svg>
+      </span>
+      Voice Support
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Customer</a>
+      <a href="/operator.html" aria-current="page">Operator</a>
+    </nav>
+  </div>
+</header>
+<main class="wide">
+  <div class="page-head">
+    <h1>Operator console</h1>
+    <p class="lede">Listen to a live call without the customer knowing, guide the AI agent, or take over the call yourself.</p>
+  </div>
+
+  <div class="grid">
+    <div class="stack">
+      <section class="card">
+        <div class="card-head">
+          <h2>1. Join a call</h2>
+          <span id="pill" class="pill" data-state="idle">Not listening</span>
+        </div>
+        <form id="find" class="row">
+          <input id="key" type="password" placeholder="Operator key (OPERATOR_KEY in .env)" aria-label="Operator key" autocomplete="off" required>
+          <button type="submit">Find active calls</button>
+        </form>
+        <div class="row">
+          <select id="calls" aria-label="Active call" disabled></select>
+          <button id="listen" class="primary" disabled>Listen</button>
+          <button id="leave" hidden>Stop listening</button>
+        </div>
+        <p id="status" class="status" role="status">Start a call on the customer page, then enter the operator key to find it.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>2. Whisper to the agent</h2></div>
+        <p class="hint">A private instruction for the AI. The customer never hears it, and the agent uses it in its next reply.</p>
+        <form id="whisper" class="row">
+          <input id="text" maxlength="500" placeholder="e.g. offer a 10% discount" aria-label="Whisper" autocomplete="off" disabled>
+          <button id="send" class="primary" type="submit" disabled>Send</button>
+        </form>
+        <ul id="whispers" class="whispers"></ul>
+      </section>
+
+      <section id="takeover-card" class="card">
+        <div class="card-head"><h2>3. Take over</h2></div>
+        <p class="hint">The agent goes quiet and the customer hears your microphone. Hand back to let the agent continue.</p>
+        <div class="row">
+          <button id="takeover" class="outline-danger" disabled>Take over</button>
+          <button id="handback" class="primary" hidden>Hand back to agent</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="card sticky">
+      <div class="card-head"><h2>Live transcript</h2></div>
+      <div id="transcript" class="transcript" aria-live="polite"
+           data-empty="Join a call to see the conversation."></div>
+    </section>
+  </div>
+</main>
+<script src="vendor/livekit-client-2.26.0.umd.js"></script>
+<script src="common.js"></script>
+<script src="operator.js"></script>
+</body>
+</html>

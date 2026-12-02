@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer call</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="6" width="2" height="4" rx="1"/><rect x="5" y="3" width="2" height="10" rx="1"/><rect x="9" y="1" width="2" height="14" rx="1"/><rect x="13" y="5" width="2" height="6" rx="1"/></svg>
+      </span>
+      Voice Support
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/" aria-current="page">Customer</a>
+      <a href="/operator.html">Operator</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="page-head">
+    <h1>Talk to support</h1>
+    <p class="lede">Start a voice call with the AI agent. You can interrupt it at any time. Use headphones so it does not hear itself.</p>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Call</h2>
+      <div class="row">
+        <span id="timer" class="timer" hidden>00:00</span>
+        <span id="pill" class="pill" data-state="idle">Not connected</span>
+      </div>
+    </div>
+    <label class="field">
+      <span>Agent</span>
+      <select id="agent"></select>
+    </label>
+    <div class="row">
+      <button id="call" class="primary big" disabled>Call</button>
+      <button id="hangup" class="danger big" hidden>Hang up</button>
+    </div>
+    <p id="status" class="status" role="status">Loading agents…</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Live transcript</h2></div>
+    <div id="transcript" class="transcript" aria-live="polite"
+         data-empty="Start a call and the conversation will appear here."></div>
+  </section>
+
+  <section id="result" class="card" hidden>
+    <div class="card-head">
+      <h2>Compliance check</h2>
+      <span id="job" class="chip pending"></span>
+    </div>
+    <ul id="rules" class="rules"></ul>
+  </section>
+</main>
+<script src="vendor/livekit-client-2.26.0.umd.js"></script>
+<script src="common.js"></script>
+<script src="customer.js"></script>
+</body>
+</html>

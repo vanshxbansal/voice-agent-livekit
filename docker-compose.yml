@@ -1,0 +1,112 @@
+name: voice-agent
+
+# Only "api" builds this image. If all three services built the same tag in parallel, the builds
+# could overwrite each other and fail.
+x-app: &app
+  image: voice-agent-app
+  pull_policy: never
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: voice
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init_env.sh}
+      POSTGRES_DB: voice
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Run once, on an empty volume. "docker compose down -v" resets the database.
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voice -d voice -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    # No published port: only the API and compliance worker use the database.
+
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    environment:
+      # The whole server config. Inline so the key pair comes from .env, not from git.
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          port_range_start: 50000
+          port_range_end: 50100
+          use_external_ip: false
+          node_ip: ${LIVEKIT_NODE_IP:-127.0.0.1}
+          # Browsers (outside Docker) use node_ip. The agent (inside Docker) cannot reach
+          # the host's loopback, so it needs the container IP as a second candidate.
+          advertise_internal_ip: true
+        keys:
+          ${LIVEKIT_API_KEY:?run scripts/init_env.sh}: ${LIVEKIT_API_SECRET:?run scripts/init_env.sh}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY}
+          urls:
+            - http://api:8000/webhooks/livekit
+        logging:
+          level: info
+    ports:
+      - "${LIVEKIT_BIND_IP:-127.0.0.1}:7880:7880/tcp"                 # signalling + server API
+      - "${LIVEKIT_BIND_IP:-127.0.0.1}:7881:7881/tcp"                 # ICE/TCP media fallback
+      - "${LIVEKIT_BIND_IP:-127.0.0.1}:50000-50100:50000-50100/udp"   # WebRTC media (SRTP)
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    build: .
+    pull_policy: build
+    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgresql://voice:${POSTGRES_PASSWORD}@postgres:5432/voice
+      LIVEKIT_URL: http://livekit:7880
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?run scripts/init_env.sh}
+      OPERATOR_KEY: ${OPERATOR_KEY:?run scripts/init_env.sh}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      livekit: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+
+  compliance-worker:
+    <<: *app
+    command: python -m backend.worker
+    environment:
+      DATABASE_URL: postgresql://voice:${POSTGRES_PASSWORD}@postgres:5432/voice
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      COMPLIANCE_MODEL: ${COMPLIANCE_MODEL:-openai/gpt-oss-120b}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  agent:
+    <<: *app
+    # "start" is production mode. "dev" would switch some defaults to LiveKit Cloud services.
+    command: python -m agent.main start
+    environment:
+      # No DATABASE_URL here on purpose: the agent only talks to the API.
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      BACKEND_URL: http://api:8000
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      CARTESIA_API_KEY: ${CARTESIA_API_KEY:-}
+    depends_on:
+      api: { condition: service_healthy }
+    stop_grace_period: 30s
+
+volumes:
+  pgdata:

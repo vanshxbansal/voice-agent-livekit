@@ -1,0 +1,10 @@
+livekit-agents==1.9.0
+livekit-plugins-deepgram==1.9.0
+livekit-plugins-groq==1.9.0
+livekit-plugins-cartesia==1.9.0
+livekit-api==1.2.3
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+psycopg[binary,pool]==3.3.9
+httpx==0.29.0
+pydantic==2.14.4
