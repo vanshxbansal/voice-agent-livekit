@@ -39,6 +39,8 @@ async function loadAgents() {
 function showInCall(inCall) {
   $("call").hidden = inCall;
   $("hangup").hidden = !inCall;
+  $("mic").hidden = $("sound").hidden = !inCall;
+  if (inCall) showMicButton(false); // every call starts with the mic on
   $("agent").disabled = inCall;
 }
 
@@ -137,6 +139,26 @@ function ruleItem(result) {
   return item;
 }
 
+// Mutes the published track, so the agent receives silence. Useful for talking off the record.
+async function toggleMic() {
+  if (!room) return;
+  $("mic").disabled = true;
+  try {
+    const mute = room.localParticipant.isMicrophoneEnabled;
+    await room.localParticipant.setMicrophoneEnabled(!mute);
+    showMicButton(mute);
+    setStatus(mute
+      ? "Your microphone is muted. The agent cannot hear you."
+      : "Connected. You can talk over the agent at any time.");
+  } catch (error) {
+    setStatus(`Could not change the microphone: ${error.message}`, true);
+  } finally {
+    $("mic").disabled = false;
+  }
+}
+
 $("call").addEventListener("click", startCall);
+$("mic").addEventListener("click", toggleMic);
+$("sound").addEventListener("click", () => setSoundMuted(!soundMuted));
 $("hangup").addEventListener("click", () => room?.disconnect());
 loadAgents();

@@ -43,6 +43,7 @@
           <select id="calls" aria-label="Active call" disabled></select>
           <button id="listen" class="primary" disabled>Listen</button>
           <button id="leave" hidden>Stop listening</button>
+          <button id="sound" class="toggle" aria-pressed="false" hidden>Mute sound</button>
         </div>
         <p id="status" class="status" role="status">Start a call on the customer page, then enter the operator key to find it.</p>
       </section>
@@ -63,6 +64,7 @@
         <div class="row">
           <button id="takeover" class="outline-danger" disabled>Take over</button>
           <button id="handback" class="primary" hidden>Hand back to agent</button>
+          <button id="mic" class="toggle" aria-pressed="false" hidden>Mute mic</button>
         </div>
       </section>
     </div>

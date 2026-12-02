@@ -66,10 +66,28 @@ function attachTranscript(room, container) {
   });
 }
 
+// The page's "Mute sound" button. Applies to every remote audio element, including ones
+// attached later. It only silences this tab; the call itself is unaffected.
+let soundMuted = false;
+
+function setSoundMuted(muted) {
+  soundMuted = muted;
+  document.querySelectorAll("audio").forEach((element) => { element.muted = muted; });
+  $("sound").setAttribute("aria-pressed", String(muted));
+  $("sound").textContent = muted ? "Unmute sound" : "Mute sound";
+}
+
+function showMicButton(muted) {
+  $("mic").setAttribute("aria-pressed", String(muted));
+  $("mic").textContent = muted ? "Unmute mic" : "Mute mic";
+}
+
 function attachAudio(room, shouldPlay = () => true) {
   room.on(LK.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
     if (track.kind !== LK.Track.Kind.Audio || !shouldPlay(participant)) return;
-    document.body.append(track.attach());
+    const element = track.attach();
+    element.muted = soundMuted;
+    document.body.append(element);
   });
   room.on(LK.RoomEvent.TrackUnsubscribed, (track) => {
     track.detach().forEach((element) => element.remove());

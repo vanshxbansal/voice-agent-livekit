@@ -8,6 +8,7 @@ const STATUS_TEXT = { whisper_queued: "waiting for the next reply", whisper_used
 let listener = null; // { room, identity, callId }
 let support = null; // the visible room during a takeover
 let supportIdentity = null;
+let supportMic = null; // your microphone track during a takeover
 const whispers = new Map(); // id -> list item
 const waiting = new Map(); // id -> resolve, for commands waiting for a reply
 
@@ -31,6 +32,7 @@ async function findCalls(event) {
 function showListening(listening) {
   setPill(listening ? "live" : "idle", listening ? "Listening" : "Not listening");
   $("listen").hidden = listening;
+  $("sound").hidden = !listening;
   $("leave").hidden = !listening;
   $("calls").disabled = listening;
   for (const id of ["text", "send", "takeover"]) $(id).disabled = !listening;
@@ -41,6 +43,8 @@ function showTakeover(active) {
   else setPill(listener ? "live" : "idle", listener ? "Listening" : "Not listening");
   $("takeover-card").classList.toggle("live", active);
   $("takeover").hidden = active;
+  $("mic").hidden = !active;
+  if (active) showMicButton(false);
   $("handback").hidden = !active;
 }
 
@@ -154,6 +158,7 @@ async function takeOver() {
     room.on(LK.RoomEvent.Disconnected, () => { if (support === room) closeSupport(); });
     await room.connect(auth.url, auth.token);
     await room.localParticipant.publishTrack(mic, { source: LK.Track.Source.Microphone });
+    supportMic = mic;
     showTakeover(true);
     setStatus("You are live. The customer can hear you.");
   } catch (error) {
@@ -168,6 +173,7 @@ async function takeOver() {
 async function closeSupport() {
   const room = support;
   support = null;
+  supportMic = null;
   showTakeover(false);
   await room?.disconnect(); // also stops the mic
 }
@@ -179,7 +185,25 @@ async function handBack() {
   await sendCommand({ type: "handback", id: crypto.randomUUID() }).catch(console.warn);
 }
 
+// Mutes your takeover microphone, so the customer hears silence until you unmute.
+async function toggleMic() {
+  if (!supportMic) return;
+  $("mic").disabled = true;
+  try {
+    const mute = !supportMic.isMuted;
+    await (mute ? supportMic.mute() : supportMic.unmute());
+    showMicButton(mute);
+    setStatus(mute
+      ? "Your microphone is muted. The customer cannot hear you."
+      : "You are live. The customer can hear you.");
+  } finally {
+    $("mic").disabled = false;
+  }
+}
+
 $("find").addEventListener("submit", findCalls);
+$("mic").addEventListener("click", toggleMic);
+$("sound").addEventListener("click", () => setSoundMuted(!soundMuted));
 $("listen").addEventListener("click", listen);
 $("leave").addEventListener("click", () => listener?.room.disconnect());
 $("whisper").addEventListener("submit", sendWhisper);

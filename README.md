@@ -42,6 +42,10 @@ the database, run `docker compose down -v`.
 4. Click **Take over**, speak, then **Hand back to agent**.
 5. Hang up. The compliance result appears on the customer page and in `GET /calls/{id}`.
 
+To run both pages on one machine, use the **Mute mic** and **Mute sound** buttons. Muting the
+customer's mic sends silence to the agent. Muting sound on the operator page stops you hearing the call
+twice. During a takeover, the operator can also mute their mic.
+
 ## Architecture
 
 ```mermaid
@@ -317,6 +321,23 @@ compares it with the saved interrupted line.
 | API is briefly down | The agent retries, and repeats are safe. If sending still fails, it does not mark the call complete, and the webhook ends it instead. |
 | Compliance worker crashes | The lease expires, and another worker takes the job. *Tested at queue level.* |
 | LiveKit restarts | The live call drops, because this single server keeps rooms in memory. *Not tested.* |
+
+## Scaling compliance to uploaded recordings
+
+Here the transcript already exists when the call ends, so a job is one phrase match and one LLM call,
+and a Postgres queue is enough. A service that checks **uploaded recordings at 50,000 a day, with up
+to 10,000 uploaded at once**, needs a different shape. The worker logic stays the same.
+
+| Concern | Design |
+|---|---|
+| Uploads | Clients upload straight to object storage (S3) with presigned URLs, so the API never carries audio. The upload event creates the job. |
+| Queue | SQS or RabbitMQ, fed from an **outbox table** so the database row and the message cannot disagree. After the last attempt, a job goes to a dead-letter queue. |
+| Load | 50,000 a day is about **0.6 jobs a second** on average. The peak of 10,000 waits in the queue instead of being refused. To clear it in 30 minutes, you need about 5.6 jobs a second. If one job takes *T* seconds, that is about 5.6 × *T* jobs running at once. |
+| Transcription | Batch speech-to-text with speaker labels and **word timestamps**. It is usually cheaper and more accurate than streaming. Word times let the 30-second rule use the exact word instead of the end of the line. This is normally the slowest and costliest step, and the provider's concurrency limit sets how fast the backlog clears. |
+| Workers | Stateless and autoscaled on queue depth and the age of the oldest job. Transcription and rules run in separate pools, so a slow LLM does not hold up transcription. |
+| No duplicates | As here: the job is keyed by the recording ID, results are upserted on *(recording, rule)*, and a lease or visibility timeout handles crashed workers. |
+| Rules | Rules are configured per client. Deterministic checks run first, and an LLM with structured output is used only where judgment is needed. |
+| Status | Stored in Postgres. Add a cache such as Redis only if status reads become heavy. |
 
 ## Known limitations and next steps
 
